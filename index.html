@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Laboratoire d'IA - Apprentissage par Renforcement</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Roboto:wght@300;400;500&display=swap');
+
+    body { font-family: 'Roboto', sans-serif; background: linear-gradient(135deg, #0d1117 0%, #161b22 25%, #21262d 50%, #161b22 75%, #0d1117 100%); background-attachment: fixed; margin: 0; padding: 20px; color: #c9d1d9; min-height: 100vh; }
+    .container { max-width: 1200px; margin: 0 auto; background: rgba(13, 17, 23, 0.95); border-radius: 12px; padding: 40px; box-shadow: 0 16px 40px rgba(0, 0, 0, 0.6); border: 1px solid rgba(48, 54, 61, 0.8); }
+    h1 { text-align: center; margin-bottom: 15px; font-size: 3em; font-family: 'Orbitron', monospace; font-weight: 900; background: linear-gradient(135deg, #58a6ff, #f7981b, #2ea043, #f85149); background-size: 200% 200%; -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; animation: gradientShift 4s ease-in-out infinite; }
+    @keyframes gradientShift { 0%, 100% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } }
+    .subtitle { text-align: center; font-size: 1.2em; margin-bottom: 40px; color: #8b949e; font-family: 'Orbitron', monospace; text-transform: uppercase; letter-spacing: 2px; }
+    .explanation { background: linear-gradient(135deg, rgba(88, 166, 255, 0.08), rgba(247, 158, 27, 0.08)); padding: 25px; border-radius: 8px; margin-bottom: 30px; border: 1px solid rgba(48, 54, 61, 0.8); box-shadow: 0 8px 20px rgba(0, 0, 0, 0.4); }
+    .step { background: rgba(22, 27, 34, 0.9); padding: 20px; margin: 20px 0; border-radius: 8px; border-left: 3px solid #58a6ff; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5); }
+    .demo-area { display: flex; gap: 30px; margin: 30px 0; align-items: flex-start; }
+    .game-container, .stats-container { flex: 1; background: rgba(22, 27, 34, 0.95); padding: 25px; border-radius: 8px; border: 1px solid rgba(48, 54, 61, 0.8); box-shadow: 0 8px 20px rgba(0, 0, 0, 0.5); }
+    .game-container { flex: 2; }
+    .game-container h3 { color: #58a6ff; font-family: 'Orbitron', monospace; text-align: center; margin-bottom: 20px; text-transform: uppercase; letter-spacing: 1px; font-size: 14px; }
+    .grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 2px; max-width: 400px; margin: 0 auto 20px; background: rgba(13, 17, 23, 0.8); padding: 10px; border-radius: 6px; border: 1px solid rgba(139, 148, 158, 0.3); box-shadow: inset 0 0 10px rgba(0, 0, 0, 0.6); }
+    .cell { width: 60px; height: 60px; display: flex; align-items: center; justify-content: center; font-size: 24px; border-radius: 4px; transition: all 0.3s ease; position: relative; cursor: pointer; }
+    .cell.empty { background: rgba(22, 27, 34, 0.9); border: 1px solid rgba(139, 148, 158, 0.2); }
+    .cell.wall { background: #6e7681; border: 1px solid #8b949e; }
+    .cell.reward { background: rgba(46, 160, 67, 0.3); border: 1px solid #2ea043; animation: pulse 2s ease-in-out infinite; }
+    .cell.penalty { background: rgba(248, 81, 73, 0.3); border: 1px solid #f85149; animation: pulse 2s ease-in-out infinite; }
+    .cell.goal { background: rgba(247, 152, 27, 0.5); border: 2px solid #f7981b; animation: glow 1.5s ease-in-out infinite; }
+    .cell.agent { background: rgba(88, 166, 255, 0.8) !important; border: 2px solid #58a6ff !important; transform: scale(1.1); z-index: 10; box-shadow: 0 0 15px rgba(88, 166, 255, 0.5); }
+    .cell.visited { background: rgba(88, 166, 255, 0.15); border: 1px solid rgba(88, 166, 255, 0.3); }
+    @keyframes pulse { 0%, 100% { opacity: 0.6; } 50% { opacity: 1; } }
+    @keyframes glow { 0%, 100% { box-shadow: 0 0 10px rgba(247, 152, 27, 0.5); } 50% { box-shadow: 0 0 20px rgba(247, 152, 27, 0.8); } }
+    .controls { text-align: center; margin: 20px 0; }
+    .btn { background: linear-gradient(135deg, #238636, #2ea043); color: white; border: none; padding: 12px 24px; margin: 0 8px; border-radius: 6px; cursor: pointer; font-size: 14px; font-weight: 500; font-family: 'Roboto', sans-serif; transition: all 0.2s ease; box-shadow: 0 3px 12px rgba(0, 0, 0, 0.3); }
+    .btn:hover { transform: translateY(-1px); box-shadow: 0 5px 16px rgba(46, 160, 67, 0.3); background: linear-gradient(135deg, #2ea043, #46954a); }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; background: #6e7681; }
+    .btn-primary { background: linear-gradient(135deg, #1f6feb, #58a6ff); }
+    .btn-primary:hover { background: linear-gradient(135deg, #58a6ff, #79c0ff); box-shadow: 0 5px 16px rgba(88, 166, 255, 0.3); }
+    .btn-warning { background: linear-gradient(135deg, #d18616, #f7981b); }
+    .btn-warning:hover { background: linear-gradient(135deg, #f7981b, #ffab40); box-shadow: 0 5px 16px rgba(247, 152, 27, 0.3); }
+    .btn.selected { background: linear-gradient(135deg, #1f6feb, #58a6ff) !important; box-shadow: 0 5px 16px rgba(88, 166, 255, 0.3) !important; }
+    .sound-controls { display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 10px; flex-wrap: wrap; }
+    .sound-label { font-size: 12px; color: #8b949e; }
+    .stats { margin: 20px 0; }
+    .stat-item { background: rgba(13, 17, 23, 0.8); padding: 15px; margin: 10px 0; border-radius: 6px; border-left: 3px solid #58a6ff; display: flex; justify-content: space-between; align-items: center; }
+    .stat-value { font-weight: bold; font-size: 1.2em; }
+    .stat-value.positive { color: #2ea043; }
+    .stat-value.negative { color: #f85149; }
+    .stat-value.neutral { color: #f7981b; }
+    .episode-info { background: rgba(88, 166, 255, 0.08); border: 1px solid rgba(88, 166, 255, 0.3); padding: 15px; border-radius: 6px; margin: 15px 0; text-align: center; }
+    .ai-thought { font-style: italic; color: #58a6ff; padding: 15px; background: rgba(88, 166, 255, 0.05); border-radius: 6px; margin: 15px 0; border: 1px solid rgba(88, 166, 255, 0.2); }
+    .legend { display: flex; justify-content: center; gap: 20px; margin: 20px 0; flex-wrap: wrap; }
+    .legend-item { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+    .legend-box { width: 20px; height: 20px; border-radius: 3px; border: 1px solid; }
+    .progress { background: rgba(22, 27, 34, 0.9); border-radius: 6px; height: 24px; margin: 25px 0; border: 1px solid rgba(48, 54, 61, 0.8); overflow: hidden; box-shadow: inset 0 0 8px rgba(0, 0, 0, 0.6); }
+    .progress-bar { background: linear-gradient(90deg, #58a6ff, #2ea043, #f7981b); height: 100%; border-radius: 6px; transition: width 0.5s ease; display: flex; align-items: center; justify-content: center; color: white; font-weight: 500; font-family: 'Roboto', sans-serif; box-shadow: 0 0 8px rgba(88, 166, 255, 0.4); width: 0%; }
+    details#diagnostics summary { cursor: pointer; }
+    .test-pass { color: #2ea043; font-weight: 600; }
+    .test-fail { color: #f85149; font-weight: 600; }
+    .badge { font-size: 12px; padding: 4px 8px; border: 1px solid rgba(139,148,158,.4); border-radius: 999px; background: rgba(139,148,158,.1); margin-left: 8px; }
+    @media (max-width: 768px) { .demo-area { flex-direction: column; } h1 { font-size: 2em; } .grid { max-width: 300px; } .cell { width: 50px; height: 50px; font-size: 20px; } }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>🤖 LABORATOIRE D'IA</h1>
+    <div class="subtitle">Simulation d'Apprentissage par Renforcement <
+
+    <div class="explanation">
+      <h2>🎯 Mission de Navigation Intelligente</h2>
+      <p><strong>Votre mission :</strong> Observez comment un agent IA apprend à naviguer dans un environnement en recevant des récompenses et des pénalités !</p>
+      <p>L'agent va apprendre par essai-erreur :</p>
+      <ul>
+        <li>🎲 <strong>Phase 1</strong> : L'agent explore au hasard</li>
+        <li>📊 <strong>Phase 2</strong> : Il mémorise les bonnes et mauvaises actions</li>
+        <li>🧠 <strong>Phase 3</strong> : Il optimise sa stratégie</li>
+        <li>🏆 <strong>Phase 4</strong> : Il trouve le chemin optimal !</li>
+      </ul>
+      <p><strong>Le but :</strong> Comprendre comment l'IA apprend par expérience, comme un humain !</p>
+    </div>
+
+    <div class="step">
+      <h3>🗺️ Étape 1 : Choisis ton environnement</h3>
+      <div class="controls">
+        <button class="btn selected" id="simpleBtn">🟩 Environnement Simple</button>
+        <button class="btn" id="mazeBtn">🧩 Labyrinthe</button>
+        <button class="btn" id="trapBtn">⚠️ Champ de Mines</button>
+      </div>
+      <p>Choisis un environnement et regarde l'agent apprendre à le maîtriser !</p>
+      <div class="sound-controls">
+        <button class="btn" id="soundBtn">🔇 Activer le son</button>
+        <label class="sound-label" for="volume">Volume</label>
+        <input id="volume" type="range" min="-30" max="0" step="1" value="-8" />
+      </div>
+    </div>
+
+    <div class="demo-area">
+      <div class="game-container">
+        <h3 id="envTitle">🎮 Environnement Simple</h3>
+        <div class="grid" id="gameGrid"></div>
+        <div class="legend">
+          <div class="legend-item"><div class="legend-box" style="background: rgba(88, 166, 255, 0.8); border-color: #58a6ff;"></div><span>🤖 Agent</span></div>
+          <div class="legend-item"><div class="legend-box" style="background: rgba(247, 152, 27, 0.5); border-color: #f7981b;"></div><span>🏆 Objectif</span></div>
+          <div class="legend-item"><div class="legend-box" style="background: rgba(46, 160, 67, 0.3); border-color: #2ea043;"></div><span>💎 Récompense</span></div>
+          <div class="legend-item"><div class="legend-box" style="background: rgba(248, 81, 73, 0.3); border-color: #f85149;"></div><span>💥 Pénalité</span></div>
+          <div class="legend-item"><div class="legend-box" style="background: #6e7681; border-color: #8b949e;"></div><span>🧱 Mur</span></div>
+        </div>
+        <div class="controls">
+          <button class="btn btn-primary" id="trainBtn">🚀 Commencer l'Entraînement</button>
+          <button class="btn btn-warning" id="resetBtn" disabled>🔄 Réinitialiser</button>
+        </div>
+      </div>
+
+      <div class="stats-container">
+        <h3 style="color: #58a6ff; font-family: 'Orbitron', monospace; text-align: center; margin-bottom: 20px; text-transform: uppercase; letter-spacing: 1px; font-size: 14px;">📊 Statistiques d'Apprentissage</h3>
+        <div class="episode-info" id="episodeInfo"><strong>Épisode :</strong> <span id="episodeCount">0</span> / 20</div>
+        <div class="stats">
+          <div class="stat-item"><span>Score Total</span><span class="stat-value neutral" id="totalScore">0</span></div>
+          <div class="stat-item"><span>Étapes</span><span class="stat-value" id="stepCount">0</span></div>
+          <div class="stat-item"><span>Succès</span><span class="stat-value positive" id="successCount">0</span></div>
+          <div class="stat-item"><span>Échecs</span><span class="stat-value negative" id="failureCount">0</span></div>
+          <div class="stat-item"><span>Taux de Réussite</span><span class="stat-value" id="successRate">0%</span></div>
+        </div>
+        <div class="progress"><div class="progress-bar" id="progressBar">En attente...</div></div>
+        <div class="ai-thought" id="aiThought">🤔 L'agent attend de commencer son entraînement...</div>
+      </div>
+    </div>
+
+    <div class="step">
+      <h3>⚡ Étape 2 : Observe l'apprentissage !</h3>
+      <p>L'agent va effectuer 20 épisodes d'entraînement. Regardez comment sa performance s'améliore !</p>
+      <p><em>⚠️ Au début, l'agent sera confus, mais il va rapidement devenir plus intelligent !</em></p>
+    </div>
+
+    <details class="step" id="diagnostics">
+      <summary>🧪 Tests intégrés (audio)</summary>
+      <div id="testResults" class="sound-label" style="margin:10px 0;"></div>
+      <div class="controls">
+        <button class="btn" id="runTestsBtn">Lancer les tests audio</button>
+        <button class="btn" id="playTestBtn">▶️ Son de test</button>
+      </div>
+    </details>
+
+    <div class="explanation">
+      <h2>💡 Principe de l'Apprentissage par Renforcement :</h2>
+      <p><strong>L'apprentissage par renforcement</strong> permet à un agent IA de :</p>
+      <ul>
+        <li>🎯 Apprendre par essai-erreur dans un environnement</li>
+        <li>🏆 Maximiser les récompenses et minimiser les pénalités</li>
+        <li>📈 Améliorer sa performance au fil du temps</li>
+        <li>🧠 Développer des stratégies optimales</li>
+        <li>🔄 S'adapter à des environnements changeants</li>
+      </ul>
+      <h3>🌍 Applications Réelles :</h3>
+      <ul>
+        <li>🎮 IA de jeux vidéo intelligents</li>
+        <li>🚗 Voitures autonomes</li>
+        <li>🏭 Optimisation de procédés industriels</li>
+        <li>💹 Trading algorithmique</li>
+        <li>🤖 Robotique et automatisation</li>
+        <li>🏥 Aide à la décision médicale</li>
+      </ul>
+    </div>
+  </div>
+
+  <script>
+    // =======================
+    // AUDIO: moteur hybride
+    // - Essaie Tone.js si présent (si la lib est chargée ailleurs)
+    // - Sinon, fallback WebAudio natif (sans dépendance externe)
+    // =======================
+
+    let soundEnabled = false;
+    let audioType = 'none'; // 'tone' | 'webaudio' | 'none'
+    let synth = null;       // Tone.Synth ou SimpleSynth
+
+    // --- Fallback SimpleSynth (WebAudio natif) ---
+    class SimpleSynth {
+      constructor() {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        this.ctx = new AC();
+        this.master = this.ctx.createGain();
+        this.master.gain.value = this.dbToGain(-8);
+        this.master.connect(this.ctx.destination);
+      }
+      dbToGain(db){ return Math.pow(10, db/20); }
+      setVolumeDb(db){ this.master.gain.value = this.dbToGain(db); }
+      now(){ return this.ctx.currentTime; }
+      noteToHz(note){
+        const A4 = 440;
+        const map = {C: -9, 'C#': -8, Db: -8, D: -7, 'D#': -6, Eb: -6, E: -5, F: -4, 'F#': -3, Gb: -3, G: -2, 'G#': -1, Ab: -1, A: 0, 'A#': 1, Bb: 1, B: 2};
+        const m = note.match(/^([A-Ga-g])(#|b)?(\d)$/);
+        if(!m){ return 440; }
+        let [,n,acc,oct] = m; n = n.toUpperCase(); oct = parseInt(oct,10); const key = acc? (n+acc) : n; const semis = map[key];
+        const a4Offset = semis + (oct - 4) * 12; return A4 * Math.pow(2, a4Offset/12);
+      }
+      durToSeconds(token, bpm=120){
+        const quarter = 60/bpm; // 4n
+        const map = { '4n': quarter, '8n': quarter/2, '16n': quarter/4, '32n': quarter/8 };
+        return map[token] ?? 0.15; // défaut ~150ms
+      }
+      async start(){ if(this.ctx.state !== 'running'){ await this.ctx.resume(); } }
+      triggerAttackRelease(note, durToken, when = 0){
+        const osc = this.ctx.createOscillator();
+        osc.type = 'triangle';
+        const g = this.ctx.createGain();
+        osc.connect(g); g.connect(this.master);
+        const t0 = this.ctx.currentTime + (when || 0);
+        const dur = this.durToSeconds(durToken);
+        g.gain.setValueAtTime(0.0001, t0);
+        g.gain.exponentialRampToValueAtTime(1, t0 + 0.01);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+        osc.frequency.setValueAtTime(this.noteToHz(note), t0);
+        osc.start(t0); osc.stop(t0 + dur + 0.03);
+      }
+    }
+
+    function setAudioBadge(text){ const el = document.getElementById('audioMode'); if(el) el.textContent = text; }
+
+    async function ensureAudio(){
+      if(soundEnabled) return true;
+      // 1) Tenter Tone.js si présent (ex: injecté ailleurs)
+      if(window.Tone){
+        await Tone.start();
+        synth = new Tone.Synth({ oscillator: { type: 'triangle' } }).toDestination();
+        audioType = 'tone';
+      } else {
+        // 2) Fallback WebAudio natif
+        try {
+          const s = new SimpleSynth();
+          await s.start();
+          synth = s;
+          audioType = 'webaudio';
+        } catch(e){
+          console.warn('Impossible d\'initialiser l\'audio', e);
+          audioType = 'none';
+          synth = null;
+        }
+      }
+      soundEnabled = !!synth;
+      if(soundEnabled){
+        document.getElementById('soundBtn').textContent = '🔊 Son activé';
+        setAudioBadge('Audio : ' + (audioType === 'tone' ? 'Tone.js' : 'WebAudio'));
+        const vol = parseFloat(document.getElementById('volume').value || -8);
+        setVolumeDb(vol);
+      } else {
+        document.getElementById('soundBtn').textContent = '🔈 Mode silencieux';
+        setAudioBadge('Audio : désactivé');
+      }
+      return soundEnabled;
+    }
+
+    function setVolumeDb(db){
+      if(!synth) return;
+      if(audioType === 'tone'){
+        synth.volume.value = db;
+      } else if(audioType === 'webaudio'){
+        synth.setVolumeDb(db);
+      }
+    }
+
+    function playRewardSound(){ if(!synth) return; synth.triggerAttackRelease('G5','8n'); }
+    function playPenaltySound(){ if(!synth) return; synth.triggerAttackRelease('C2','8n'); }
+    function playGoalSound(){ if(!synth) return; if(audioType==='tone'){ const now = Tone.now(); synth.triggerAttackRelease('G4','8n', now); synth.triggerAttackRelease('C5','8n', now + 0.2); synth.triggerAttackRelease('E5','4n', now + 0.4); } else { const now = 0; synth.triggerAttackRelease('G4','8n', now); synth.triggerAttackRelease('C5','8n', now + 0.2); synth.triggerAttackRelease('E5','4n', now + 0.4); } }
+    function playStepSound(){ if(!synth) return; synth.triggerAttackRelease('C3','32n'); }
+
+    document.addEventListener('pointerdown', () => { if(!soundEnabled) ensureAudio(); }, { once: true });
+
+    // =======================
+    // RL: logique de simulation
+    // =======================
+    const environments = {
+      simple: { name: 'Environnement Simple', grid: [ ['empty','empty','empty','reward','goal'], ['empty','empty','empty','empty','empty'], ['empty','empty','empty','empty','empty'], ['empty','empty','empty','penalty','empty'], ['agent','empty','empty','empty','empty'] ], rewards: { goal: 100, reward: 10, penalty: -20, step: -1 } },
+      maze:   { name: 'Labyrinthe', grid: [ ['wall','wall','wall','reward','goal'], ['empty','empty','wall','empty','wall'], ['empty','wall','wall','empty','wall'], ['empty','empty','empty','empty','wall'], ['agent','wall','wall','penalty','wall'] ], rewards: { goal: 100, reward: 15, penalty: -30, step: -1 } },
+      trap:   { name: 'Champ de Mines', grid: [ ['penalty','empty','penalty','reward','goal'], ['empty','penalty','empty','penalty','empty'], ['penalty','empty','reward','empty','penalty'], ['empty','penalty','empty','penalty','empty'], ['agent','empty','penalty','empty','reward'] ], rewards: { goal: 150, reward: 20, penalty: -25, step: -1 } }
+    };
+
+    let currentEnv = 'simple';
+    let agentPosition = [4, 0];
+    let isTraining = false;
+    let episodeCount = 0, totalScore = 0, stepCount = 0, successCount = 0, failureCount = 0;
+    let visitedCells = new Set();
+    let qTable = {}; let epsilon = 0.9; const totalEpisodes = 20;
+    const alpha = 0.1, gamma = 0.9; const actions = ['up','down','left','right']; const actionDeltas = { up: [-1,0], down: [1,0], left: [0,-1], right: [0,1] };
+
+    const delay = (ms) => new Promise(r=>setTimeout(r,ms));
+
+    function initQTable(){ qTable = {}; const g = environments[currentEnv].grid; for(let i=0;i<g.length;i++){ for(let j=0;j<g[0].length;j++){ const s=`${i},${j}`; qTable[s]={}; actions.forEach(a=>qTable[s][a]=Math.random()*0.1); } } }
+
+    function displayGrid(){ const grid = document.getElementById('gameGrid'); if(!grid) return; grid.innerHTML=''; const g = environments[currentEnv].grid; for(let i=0;i<g.length;i++){ for(let j=0;j<g[0].length;j++){ const cell=document.createElement('div'); cell.className='cell'; const t=g[i][j]; if(t!=='agent') cell.classList.add(t); else cell.classList.add('empty'); switch(t){ case 'goal': cell.innerHTML='🏆'; break; case 'reward': cell.innerHTML='💎'; break; case 'penalty': cell.innerHTML='💥'; break; case 'wall': cell.innerHTML='🧱'; break; } if(visitedCells.has(`${i},${j}`) && !(agentPosition[0]===i && agentPosition[1]===j)) cell.classList.add('visited'); grid.appendChild(cell); } } const idx=agentPosition[0]*g[0].length+agentPosition[1]; const agentCell = grid.children[idx]; if(agentCell){ agentCell.classList.add('agent'); agentCell.innerHTML='🤖'; } }
+
+    function updateStats(){ document.getElementById('episodeCount').textContent=episodeCount; const scoreEl=document.getElementById('totalScore'); scoreEl.textContent=totalScore; scoreEl.className='stat-value '+(totalScore>0?'positive':(totalScore<0?'negative':'neutral')); document.getElementById('stepCount').textContent=stepCount; document.getElementById('successCount').textContent=successCount; document.getElementById('failureCount').textContent=failureCount; const sr = episodeCount>0?Math.round((successCount/episodeCount)*100):0; document.getElementById('successRate').textContent=sr+'%'; const progress=(episodeCount/totalEpisodes)*100; const pb=document.getElementById('progressBar'); pb.style.width=progress+'%'; if(isTraining) pb.textContent=`Épisode ${episodeCount}/${totalEpisodes}`; else if(episodeCount===totalEpisodes) pb.textContent='Entraînement Terminé !'; else pb.textContent='En attente...'; }
+
+    function showAIThought(t){ document.getElementById('aiThought').innerHTML=`💭 ${t}`; }
+
+    function chooseAction(state){ if(Math.random()<epsilon){ showAIThought("J'explore ! Je choisis une action aléatoire."); return actions[Math.floor(Math.random()*actions.length)]; } const sa=qTable[state]; let best=actions[0], val=sa[best]; actions.forEach(a=>{ if(sa[a]>val){ val=sa[a]; best=a; }}); showAIThought(`J'ai appris ! J'opte pour : "${best}".`); return best; }
+
+    function updateQTable(state, action, reward, nextState){ const currentQ=qTable[state][action]; const maxNextQ=Math.max(...Object.values(qTable[nextState])); qTable[state][action]= currentQ + alpha*(reward + gamma*maxNextQ - currentQ); }
+
+    function executeAction(action){ const [dr,dc]=actionDeltas[action]; const nr=agentPosition[0]+dr, nc=agentPosition[1]+dc; const valid = nr>=0 && nr<5 && nc>=0 && nc<5 && environments[currentEnv].grid[nr][nc]!== 'wall'; if(valid){ agentPosition=[nr,nc]; visitedCells.add(`${nr},${nc}`); return true; } return false; }
+
+    function getReward(){ const [r,c]=agentPosition; const t=environments[currentEnv].grid[r][c]; const rw=environments[currentEnv].rewards; if(t==='goal') return rw.goal; if(t==='reward') return rw.reward; if(t==='penalty') return rw.penalty; return rw.step; }
+
+    function isEpisodeEnd(){ const [r,c]=agentPosition; const t=environments[currentEnv].grid[r][c]; return t==='goal' || t==='penalty' || stepCount>50; }
+
+    function findAgentStartPosition(){ const g=environments[currentEnv].grid; for(let i=0;i<g.length;i++){ for(let j=0;j<g[0].length;j++){ if(g[i][j]==='agent') return [i,j]; } } return [4,0]; }
+
+    function resetSimulation(){ isTraining=false; episodeCount=0; totalScore=0; stepCount=0; successCount=0; failureCount=0; visitedCells=new Set(); agentPosition=findAgentStartPosition(); epsilon=0.9; initQTable(); displayGrid(); updateStats(); showAIThought('🤔 L\'agent attend de commencer son entraînement...'); document.getElementById('trainBtn').disabled=false; document.getElementById('resetBtn').disabled=true; document.getElementById('simpleBtn').disabled=false; document.getElementById('mazeBtn').disabled=false; document.getElementById('trapBtn').disabled=false; }
+
+    async function runEpisode(){ let currentState=`${agentPosition[0]},${agentPosition[1]}`; displayGrid(); while(!isEpisodeEnd()){ await delay(200); const action=chooseAction(currentState); const oldPos=[...agentPosition]; const oldState=`${oldPos[0]},${oldPos[1]}`; const moved=executeAction(action); let reward=0; let nextState=''; if(moved){ nextState=`${agentPosition[0]},${agentPosition[1]}`; reward=getReward(); updateQTable(oldState, action, reward, nextState); const t=environments[currentEnv].grid[agentPosition[0]][agentPosition[1]]; if(t==='reward') playRewardSound(); else if(t==='penalty') playPenaltySound(); else playStepSound(); } else { reward=-10; nextState=oldState; updateQTable(oldState, action, reward, nextState); playPenaltySound(); showAIThought("🤔 Oups, un mur ! Je m'en souviendrai."); }
+      totalScore+=reward; stepCount++; currentState=nextState; displayGrid(); updateStats(); }
+      const finalType=environments[currentEnv].grid[agentPosition[0]][agentPosition[1]]; if(finalType==='goal'){ successCount++; playGoalSound(); showAIThought('🎉 J\'ai réussi ! Objectif atteint !'); } else { failureCount++; if(stepCount>50) showAIThought('😫 Temps écoulé. Je ferai mieux.'); else showAIThought('😭 Aïe, piège touché.'); }
+    }
+
+    async function trainAgent(){ if(isTraining) return; await ensureAudio(); isTraining=true; document.getElementById('trainBtn').disabled=true; document.getElementById('resetBtn').disabled=false; document.getElementById('simpleBtn').disabled=true; document.getElementById('mazeBtn').disabled=true; document.getElementById('trapBtn').disabled=true; showAIThought("🚀 L'entraînement commence ! L'agent explore..."); updateStats(); for(let i=0;i<totalEpisodes;i++){ agentPosition=findAgentStartPosition(); stepCount=0; totalScore=0; visitedCells=new Set(); episodeCount=i+1; await runEpisode(); epsilon=Math.max(0.1, epsilon*0.95); } isTraining=false; showAIThought('🏆 Entraînement terminé !'); document.getElementById('trainBtn').disabled=true; document.getElementById('resetBtn').disabled=false; document.getElementById('simpleBtn').disabled=false; document.getElementById('mazeBtn').disabled=false; document.getElementById('trapBtn').disabled=false; updateStats(); }
+
+    // =======================
+    // Diagnostics / Tests intégrés ("test cases")
+    // =======================
+    function report(lines){ const el = document.getElementById('testResults'); el.innerHTML = lines.map(x=>`• ${x}`).join('<br>'); }
+
+    async function runAudioTests(){
+      const msgs = [];
+      try {
+        msgs.push('Test 1 – initialisation audio…');
+        const ok = await ensureAudio();
+        if(!ok) { msgs.push('<span class="test-fail">ÉCHEC</span> : audio indisponible'); report(msgs); return; }
+        msgs.push('<span class="test-pass">OK</span> : moteur audio = '+audioType);
+
+        msgs.push('Test 2 – lecture de 3 sons (récompense, pénalité, objectif)…');
+        try { playRewardSound(); playPenaltySound(); setTimeout(()=>playGoalSound(), 250); msgs.push('<span class="test-pass">OK</span> : lecture sans erreur JS'); } catch(e){ msgs.push('<span class="test-fail">ÉCHEC</span> : '+e.message); }
+
+        msgs.push('Test 3 – réglage du volume…');
+        try { const slider = document.getElementById('volume'); const old = slider.value; slider.value = '-30'; setVolumeDb(-30); slider.value = old; setVolumeDb(parseFloat(old)); msgs.push('<span class="test-pass">OK</span> : volume ajusté'); } catch(e){ msgs.push('<span class="test-fail">ÉCHEC</span> : '+e.message); }
+      } catch(e){ msgs.push('<span class="test-fail">ÉCHEC</span> inattendu : '+e.message); }
+      report(msgs);
+    }
+
+    // =======================
+    // Écouteurs UI
+    // =======================
+    document.addEventListener('DOMContentLoaded', () => {
+      resetSimulation();
+
+      document.getElementById('trainBtn').addEventListener('click', trainAgent);
+      document.getElementById('resetBtn').addEventListener('click', resetSimulation);
+      document.getElementById('soundBtn').addEventListener('click', ensureAudio);
+      document.getElementById('volume').addEventListener('input', (e)=> setVolumeDb(parseFloat(e.target.value)) );
+      document.getElementById('simpleBtn').addEventListener('click', () => { currentEnv='simple'; document.getElementById('envTitle').textContent=environments.simple.name; document.querySelector('.controls .btn.selected')?.classList.remove('selected'); document.getElementById('simpleBtn').classList.add('selected'); resetSimulation(); });
+      document.getElementById('mazeBtn').addEventListener('click', () => { currentEnv='maze'; document.getElementById('envTitle').textContent=environments.maze.name; document.querySelector('.controls .btn.selected')?.classList.remove('selected'); document.getElementById('mazeBtn').classList.add('selected'); resetSimulation(); });
+      document.getElementById('trapBtn').addEventListener('click', () => { currentEnv='trap'; document.getElementById('envTitle').textContent=environments.trap.name; document.querySelector('.controls .btn.selected')?.classList.remove('selected'); document.getElementById('trapBtn').classList.add('selected'); resetSimulation(); });
+
+      document.getElementById('runTestsBtn').addEventListener('click', runAudioTests);
+      document.getElementById('playTestBtn').addEventListener('click', async () => { const ok = await ensureAudio(); if(ok){ playRewardSound(); setTimeout(()=>playPenaltySound(), 250); setTimeout(()=>playGoalSound(), 500); } });
+    });
+  </script>
+</body>
+</html>
